@@ -32,7 +32,9 @@ for (const name of sharedPlugins) {
   assert.ok(!existsSync(join(standalone, 'node_modules/dsh-message-console/node_modules', name)), `Private plugin copy: ${name}`);
 }
 const install = createInstall('dmc-ci-install');
-for (const name of sharedPlugins) add(install, `${name}@${packageJson.devDependencies[name]}`);
+add(install, '@deepseek-ai/cordis@' + packageJson.devDependencies['@deepseek-ai/cordis']);
+add(install, packageJson.devDependencies['dsh-prompt-assembler']);
+add(install, '--install-links', resolve('.local/ci/jev'));
 const hostRequire = createRequire(join(install, 'package.json'));
 const sharedPaths = Object.fromEntries(sharedPlugins.map(name => [name, realpathSync(hostRequire.resolve(`${name}/package.json`))]));
 add(install, archive);

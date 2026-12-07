@@ -19,7 +19,7 @@ for(const kind of ['private-message','comment']) test(`real DSH/PTC persists ove
         calls++;
         assert.match(JSON.stringify(request.messages),/DECISION_ONLY/);assert.doesNotMatch(JSON.stringify(request.messages),/ESCALATION_ONLY/);
         const submission={kind:'decision',operationKey:'initial',importance:2,certain:true,reason:'合成重要程度依据',...(kind==='comment'?{choice:'ignore'}:{})};
-        const code=calls===1?'return await tools.dmc_read_item({section:"context"});':`return await tools.dmc_submit_result(${JSON.stringify(submission)});`;
+        const code=calls===1?'inspect(await tools.dmc_read_item({section:"context"}));':`inspect(await tools.dmc_submit_result(${JSON.stringify(submission)}));`;
         if(calls===2)assert.match(JSON.stringify(request.messages.findLast(message=>message.role==='tool')),/DECISION_ONLY/);
         assert.ok(calls<=2,'no retry or extra judgment');
         yield {type:'block-start',index:0,blockType:'tool-call'};

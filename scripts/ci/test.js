@@ -6,7 +6,7 @@ import { resolve, join } from 'node:path';
 
 const root = resolve(process.env.DMC_DSH_ROOT || '.local/ci/dsh-host');
 const require = createRequire(join(root, 'package.json'));
-assert.equal(JSON.parse(readFileSync(require.resolve('@deepseek-ai/dsh/package.json'), 'utf8')).version, '0.2.1-rc.2');
+assert.equal(JSON.parse(readFileSync(require.resolve('@deepseek-ai/dsh/package.json'), 'utf8')).version, '0.2.3-alpha.3');
 const files = readdirSync('test').filter(name => name.endsWith('.test.js')).sort().map(name => join('test', name));
 mkdirSync('.local/ci', { recursive: true });
 const child = spawn(process.execPath, ['--test', '--test-reporter=tap', ...files], {

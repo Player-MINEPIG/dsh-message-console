@@ -4,7 +4,7 @@
 
 ## DSH 安装
 
-使用 DSH `0.2.1` 系列，含预发布和正式版；本插件的 Host、LLM 与 Session 兼容范围为 `>=0.2.1-0 <0.2.2-0`，不固定某个 RC，也不放行 `0.2.2` 及其预发布。CI 与 Linux 部署已验证 `0.2.1-rc.2`；其他版本仍需满足共享插件自身的兼容要求，例如 Assembler 1.1.3 要求至少 `0.2.1-rc.2`。声明准入范围不代表已经实测每个 RC。
+开发版的宿主、LLM 和 Session 均锁定为 `0.2.3-alpha.3`。使用 README 指定的共享插件源码，尤其要核对 Jev 的来源，同名同版本的其他实现可能缺少 decisionModels。
 
 基础安装步骤统一放在 README：
 
@@ -17,7 +17,7 @@
 
 ### 安装问题与上游说明
 
-README 使用本地包逐个安装。DSH `0.2.1-rc.2` 连续使用远程压缩包 URL 安装时，可能在后续步骤遇到 `ERR_PNPM_MISSING_TARBALL_INTEGRITY`；先下载再安装可避免此路径。不要跳过完整性校验。Assembler 的界面操作与共享服务迁移见[上游安装说明](https://github.com/Player-MINEPIG/dsh-prompt-assembler/blob/v1.1.3/docs/INSTALLATION.md)。
+逐个安装本地压缩包并保留原文件。远程 Web 需要使用服务器本地路径。
 
 ### 配置与共享依赖
 
@@ -30,6 +30,7 @@ Assembler 从 **插件 → 已安装插件 → dsh-prompt-assembler → 配置�
 从源码构建本插件：
 
 ```sh
+npm run setup:jev
 npm ci
 npm run build
 mkdir -p .local
@@ -49,7 +50,7 @@ npm pack --pack-destination .local
 
 从 DSH 左侧插件区域打开“看点什么”，在“全局配置”从宿主目录选择提供商与模型，在“添加来源”绑定已有工作区。`dsh-plugin-subscriptions` 通过宿主 LLM 提供商接口复用，不单独保存供应商凭据。Jev profile 不配置时使用 Jev 默认 profile；若其输出只有选项而无完整概率，插件会记录失败，不冒充获得置信度。
 
-Jev fork 0.3.6 的 native 普通模型和 custom 路径均已用合成输入验证完整概率、低置信升级、失败记录和人工审核边界。native 的概率是模型自报估计，不是 token 概率或经过校准的置信度；阈值仍需真实样本验证。工作记录保留 Jev 返回的 profile、model、answers 和 usage，不推测服务未提供的概率来源 metadata。上述自动化测试不使用真实 Jev 凭据。订阅提供商仍由宿主目录接入，但第三方提供商插件也必须兼容该宿主。此前检查的 `dsh-plugin-subscriptions` 0.9.9 的 peer 声明不包含 `0.2.1-rc.2`；本版不承诺该组合的真实订阅调用兼容性，不应强行跳过依赖检查。
+Jev fork 0.3.4 的 native 普通模型和 custom 路径均已用合成输入验证完整概率、低置信升级、失败记录和人工审核边界。native 的概率是模型自报估计，不是 token 概率或经过校准的置信度；阈值仍需真实样本验证。工作记录保留 Jev 返回的 profile、model、answers 和 usage，不推测服务未提供的概率来源 metadata。上述自动化测试不使用真实 Jev 凭据。订阅提供商仍由宿主目录接入，但第三方提供商插件也必须兼容该宿主。
 
 工作模型和监督模型可以使用不同 provider/model；即便使用同一模型，也分别创建独立会话。任务插件不是依赖；Memory Manager 不作为硬依赖。
 

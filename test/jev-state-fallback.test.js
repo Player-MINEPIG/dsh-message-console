@@ -70,3 +70,9 @@ test('ordinary initial judgment must include valid importance; image failures st
   const f=fixture();const result=await f.executor.analyze({...f.args,item:{kind:'comment',payload:{images:[{url:'https://example.invalid/a.png'}]}}});
   assert.equal(result.intervention,'human');assert.equal(f.calls.length,0);assert.equal(f.requests.length,0);
 });
+
+test('alpha 3 Jev length rejection falls back only for the actual input size', async () => {
+  const f = fixture({ decision: async () => { throw new Error('state is 11 characters; this plugin allows 10. Split it into several calls.'); } });
+  assert.equal((await f.executor.initialDecision({state:'x'.repeat(11)}, {})).bypass.attempted, true);
+  await assert.rejects(f.executor.initialDecision({state:'x'.repeat(12)}, {}), /state is 11/);
+});

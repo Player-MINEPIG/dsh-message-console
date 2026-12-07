@@ -30,7 +30,7 @@ for (const coldStart of [false, true]) test(`real DSH repairs oversized legacy P
         }
         const submission = { kind: 'analysis', operationKey: 'bounded-result', analysis: { summary: '有界输入后保存', importance: 1, urgent: false, reason: '合成测试', intervention: 'review', evidence: 'confirmed' } };
         yield { type: 'block-start', index: 0, blockType: 'tool-call' };
-        yield { type: 'block-end', index: 0, block: { type: 'tool-call', id: `bounded-${++sequence}`, name: 'run_code', arguments: JSON.stringify({ code: `return await tools.dmc_submit_result(${JSON.stringify(submission)});`, description: '保存合成分析' }) } };
+        yield { type: 'block-end', index: 0, block: { type: 'tool-call', id: `bounded-${++sequence}`, name: 'run_code', arguments: JSON.stringify({ code: `inspect(await tools.dmc_submit_result(${JSON.stringify(submission)}));`, description: '保存合成分析' }) } };
         yield { type: 'finish', reason: { kind: 'tool-calls' } };
       }
     }
@@ -61,6 +61,9 @@ for (const coldStart of [false, true]) test(`real DSH repairs oversized legacy P
     assert.equal(requests.length, beforeFailure);
     assert.equal(requestHookCalls, 0, 'agent/request is after the assembler gate');
     stopProbe();
+    // Alpha 3 returns unconsumed input to the inbox after failed assembly.
+    const pending = agent.inbox.nextTurn.find(m => m.content[0].text === '合成验证原历史上限');
+    if (pending) agent.inbox.remove(pending.id);
     const originalEvents = agent.session.snapshotEvents();
     const originalMessages = originalEvents.filter(event => event.type === 'user/message' && legacyIds.includes(event.data.id));
     assert.equal(originalMessages.length, 3);

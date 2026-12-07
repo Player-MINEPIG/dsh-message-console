@@ -8,7 +8,7 @@ import { hostFixture } from './host-fixture.js';
 const root = process.env.DMC_DSH_ROOT;
 const analysis = { summary: '保存的分析', importance: 1, urgent: false, urgencyReason: null, reason: '原文证据', intervention: 'review', evidence: 'confirmed' };
 const wireTool = (request, call) => request.tools.some(tool => tool.name === 'run_code')
-  ? { name: 'run_code', arguments: JSON.stringify({ code: `return await tools.${call.name}(${JSON.stringify(call.arguments)});`, description: '查询或保存本轮结果' }) }
+  ? { name: 'run_code', arguments: JSON.stringify({ code: `inspect(await tools.${call.name}(${JSON.stringify(call.arguments)}));`, description: '查询或保存本轮结果' }) }
   : { name: call.name, arguments: JSON.stringify(call.arguments) };
 const submission = { kind: 'analysis', operationKey: 'result', analysis, draftBody: '保存的草稿' };
 
@@ -74,7 +74,7 @@ test('stock host scopes actual tools, workspace permissions, AGENTS and durable 
     for (const name of ['bash', 'read', 'write', 'edit', 'dmc_read_item', 'dmc_submit_result']) assert.match(JSON.stringify(first.messages), new RegExp(name));
     for (const name of ['dmc_read_item', 'dmc_submit_result']) assert.ok(stored.events.some(event => event.type === 'tool/ptc-dispatch' && event.data.name === name));
     assert.match(JSON.stringify(first.messages), /HOST_WORKSPACE_POLICY_SENTINEL/);
-    assert.match(JSON.stringify(first.messages), /workspace-write/); assert.match(JSON.stringify(first.messages), /Approval policy: ask/);
+    assert.match(JSON.stringify(first.messages), /workspace-write/); assert.ok(stored.events.some(e => e.type === 'approval/policy' && e.data.policy === 'ask'));
     const supervisor = await executor.runAgent({ ...request, role: 'supervisor', model: 'supervisor', draftId: 'draft-1', instructions: 'ROLE_supervisor', input: { draft: 'SAVED_DRAFT' } });
     assert.equal(supervisor.result.approved, false); assert.equal(writes.length, 2);
     await assert.rejects(executor.runAgent({ ...request, model: 'no-submit' }), /通过工具保存/);
@@ -87,7 +87,7 @@ test('stock host scopes actual tools, workspace permissions, AGENTS and durable 
     await executorOwner.dispose();
     const resumed = await ctx.agents.resume({ resumeSessionId: sessions.SessionId(humanId), agentOptions: { provider: 'offline', model: 'human' }, async setup(agentCtx, agent) { await ctx.agentPresets.mount(agentCtx, ctx.sessionProjections.stateOf(agent.session, 'agentPreset')); } });
     assert.equal(ctx.agentPresets.composedPreset(resumed.agent.ctx), 'ptc');
-    assert.ok(ctx.tools.schemas(resumed.agent).some(t => t.name === 'dmc_submit_result'));
+    assert.ok(f.schemas(resumed.agent).some(t => t.name === 'dmc_submit_result'));
     await ctx.agentPresets.select(resumed.agent, 'standard');
     const { setSandboxMode } = await load('dsh-sandbox-policy');
     setSandboxMode(resumed.agent.session, 'read-only'); await ctx.sessions.flush(resumed.agent.session); await resumed.dispose();
@@ -107,8 +107,8 @@ test('stock host scopes actual tools, workspace permissions, AGENTS and durable 
     const blockedTool = ctx.tools.get('dmc_submit_result', cold.agent), before = writes.length;
     await assert.rejects(blockedTool.execute({ kind: 'draft', operationKey: 'forbidden-plan', body: 'no' }, { agent: cold.agent, callId: 'plan-denial' }), /计划模式/);
     const alien = await ctx.agents.create({ sessionId: sessions.SessionId('ordinary-session'), meta: { cwd: workspace }, agentOptions: { provider: 'offline', model: 'human' } });
-    assert.ok(ctx.tools.schemas(alien.agent).some(t => t.name === 'dmc_read_item'));
-    assert.deepEqual(ctx.tools.schemas(alien.agent).find(t => t.name === 'dmc_submit_result').parameters.properties.kind.enum, ['draft']);
+    assert.ok(f.schemas(alien.agent).some(t => t.name === 'dmc_read_item'));
+    assert.deepEqual(f.schemas(alien.agent).find(t => t.name === 'dmc_submit_result').parameters.properties.kind.enum, ['draft']);
     await assert.rejects(blockedTool.execute({ kind: 'draft', operationKey: 'foreign', body: 'no' }, { agent: alien.agent, callId: 'foreign' }), /不匹配/);
     assert.throws(() => ctx.tools.get('dmc_read_item', cold.agent).execute({}, { agent: alien.agent }), /不匹配/);
     assert.equal(writes.length, before); await alien.dispose();
@@ -228,11 +228,11 @@ test('PTC host tools read collected comments and commit immutable drafts and ind
     human = await ctx.agents.resume({ resumeSessionId: sessions.SessionId(sessionId), agentOptions: { provider: 'offline-db', model: 'db-human-plan' }, async setup(agentCtx, agent) { await ctx.agentPresets.mount(agentCtx, ctx.sessionProjections.stateOf(agent.session, 'agentPreset')); } });
     assert.equal(pendingBackground(human.agent).length, 0, 'accepted background is not injected again');
     assert.equal(ctx.sandboxPolicy.resolve({ session: human.agent.session }).mode, 'read-only');
-    setSandboxMode(human.agent.session, 'workspace-write'); ctx.agentPresets.serviceFor(human.agent, 'planMode').set(human.agent, true);
+    setSandboxMode(human.agent.session, 'workspace-write'); ctx.agentPresets.serviceFor(human.agent, 'planMode').set(human.agent, true); human.agent.model.select({provider:'offline-db', model:'db-human-plan'});
     send(); await human.agent.whenIdle(); await ctx.sessions.flush(human.agent.session); assert.equal(service.drafts(item.id).total, 1); await human.dispose();
     human = await ctx.agents.resume({ resumeSessionId: sessions.SessionId(sessionId), agentOptions: { provider: 'offline-db', model: 'db-human-save' }, async setup(agentCtx, agent) { await ctx.agentPresets.mount(agentCtx, ctx.sessionProjections.stateOf(agent.session, 'agentPreset')); } });
     assert.equal(ctx.agentPresets.serviceFor(human.agent, 'planMode').get(human.agent).active, true);
-    ctx.agentPresets.serviceFor(human.agent, 'planMode').set(human.agent, false); send(); await human.agent.whenIdle(); await ctx.sessions.flush(human.agent.session);
+    ctx.agentPresets.serviceFor(human.agent, 'planMode').set(human.agent, false); human.agent.model.select({provider:'offline-db', model:'db-human-save'}); send(); await human.agent.whenIdle(); await ctx.sessions.flush(human.agent.session);
     const saved = service.drafts(item.id).items.map(d=>service.draft(d.id)).find(d => d.body === '新人工稿，仍待监督'); assert.equal(saved.status, 'pending-supervision');
     assert.equal(service.drafts(item.id).total, 2); assert.equal(publicationCalls, 0); await human.dispose();
     const humanLog = await ctx.sessionQuery.readSession(sessionId);

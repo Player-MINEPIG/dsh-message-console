@@ -78,3 +78,14 @@ test('warning dismissal requires admission and write headers and forwards the ex
  assert.equal(await call({}),401);assert.equal(await call({'x-test-owner':'1','content-type':'application/json'}),403);assert.equal(calls.length,0);
  assert.equal(await call({'x-test-owner':'1','content-type':'application/json','x-dsh-message-console':'1'}),200);assert.deepEqual(calls,[{id:'source-1',body:{reportId:'report-1'}}]);
 });
+
+test('the host route accepts only the authenticated owner peer', async () => {
+  const handler = createHandler({ learningList: () => [] });
+  for (const [peer, expected] of [[undefined, 403], [{principal:{kind:'guest'}}, 403], [{principal:{kind:'owner'}}, 200]]) {
+    let status;
+    await handler({method:'GET', url:'/api/dsh-message-console/learning'}, {
+      writeHead(code) { status = code; }, end() {},
+    }, peer);
+    assert.equal(status, expected);
+  }
+});

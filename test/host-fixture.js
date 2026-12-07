@@ -28,6 +28,14 @@ export async function hostFixture(root) {
     ['working-directory', {}], ['user-approval', { policy: 'never' }], ['subprocess-local', {}], ['sandbox-local', {}],
     ['bash-sandbox', {}], ['ptc-runtime-node', {}], ['shell-env', {}], ['permission-presets', {}], ['agent-preset-registry', { default: 'standard' }],
   ]) await mount(`dsh-${name}`, config);
+  await mount('dsh-tool-registry-native');
+  const ptc = await load('dsh-tool-registry-ptc');
+  let registry;
+  ctx.loader.builtins.fixturePtc = { inject: ptc.inject, apply(scope) {
+    registry = new ptc.PtcToolRegistry(scope, { name: 'run_code' });
+    registry.mountRoot();
+  } };
+  const schemas = agent => ctx.tools.get('run_code', agent) ? registry.bindings(agent) : ctx.tools.getAll(agent);
   const plugins = [
     { id: 'fs', name: '@deepseek-ai/dsh-tool-fs' },
     { id: 'instructions', name: '@deepseek-ai/dsh-agent-instructions', config: { maxBytes: 65536 } },
@@ -35,12 +43,12 @@ export async function hostFixture(root) {
     { id: 'planning', name: 'cordis:group', group: true, isolate: { planMode: true }, config: [{ id: 'plan', name: '@deepseek-ai/dsh-plan-mode', config: { section: 'Plan mode. Read and discuss without saving changes.' } }] },
   ];
   await ctx.agentPresets.register({ id: 'standard', plugins });
-  await ctx.agentPresets.register({ id: 'ptc', plugins: [...plugins, { id: 'presentation', name: '@deepseek-ai/dsh-agent-tool-presentation', config: { mode: 'ptc' } }] });
+  await ctx.agentPresets.register({ id: 'ptc', plugins: [...plugins, { id: 'presentation', name: 'cordis:fixturePtc' }] });
   await ctx.plugin(assembler, { storageDir: join(directory, 'assembler') });
   await mount('dsh-storage'); await mount('dsh-storage-json', { root: join(directory, 'storage') });
   await mount('dsh-storage-domain', { backend: 'json' }); await mount('dsh-workspace'); await mount('dsh-session-query');
   const registeredWorkspace = await ctx.workspaceRegistry.create(workspace, 'Offline workspace');
-  return { ctx, llm, sessions, directory, workspace, registeredWorkspace, load,
+  return { ctx, llm, sessions, directory, workspace, registeredWorkspace, load, schemas,
     async executorOwner(service, options = {}) {
       let executor;
       const owner = await ctx.plugin({ inject: ['loader', 'workspaceRegistry', 'agents', 'agentPresets', 'permissionPresets', 'sessions', 'sessionPersistence', 'dshPromptAssembler', 'llm'], apply(ownerCtx) { executor = createDshExecutor(ownerCtx, { createUserMessage: llm.createUserMessage, SessionId: sessions.SessionId, service, ...options }); } });

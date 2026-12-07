@@ -27,7 +27,7 @@ for (const withEditor of [false, true, 'fallback']) test(`real DSH nested model 
       const chunks = []; for await (const chunk of req) chunks.push(chunk);
       const body = JSON.parse(Buffer.concat(chunks)); requests.push(body);
       const visual = body.messages.flatMap(message => Array.isArray(message.content) ? message.content : []).filter(block => block.type === 'image_url');
-      const textOnly = body.messages.some(message => message.content === 'UNRELATED_TEXT_REQUEST');
+      const textOnly = body.messages.some(message => JSON.stringify(message.content).includes('UNRELATED_TEXT_REQUEST'));
       if (textOnly) assert.equal(visual.length, 0);
       else {
         assert.equal(visual.length, 2);
@@ -39,7 +39,7 @@ for (const withEditor of [false, true, 'fallback']) test(`real DSH nested model 
       if (body.model === 'retired-model') { res.writeHead(404, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: { message: 'model retired', type: 'invalid_request_error' } })); return; }
       const args = { kind: 'decision', operationKey: 'visual-choice', choice: 'human', certain: true, reason: '已读取两张合成图片，交人工查看。' };
       const ptc = body.tools?.some(tool => tool.function.name === 'run_code');
-      const delta = textOnly ? { role: 'assistant', content: 'text only' } : { role: 'assistant', tool_calls: [{ index: 0, id: 'visual-decision', type: 'function', function: { name: ptc ? 'run_code' : 'dmc_submit_result', arguments: ptc ? JSON.stringify({ code: `return await tools.dmc_submit_result(${JSON.stringify(args)});`, description: '保存判断' }) : JSON.stringify(args) } }] };
+      const delta = textOnly ? { role: 'assistant', content: 'text only' } : { role: 'assistant', tool_calls: [{ index: 0, id: 'visual-decision', type: 'function', function: { name: ptc ? 'run_code' : 'dmc_submit_result', arguments: ptc ? JSON.stringify({ code: `inspect(await tools.dmc_submit_result(${JSON.stringify(args)}));`, description: '保存判断' }) : JSON.stringify(args) } }] };
       res.writeHead(200, { 'content-type': 'text/event-stream' });
       res.end(`data: ${JSON.stringify({ id: 'test', model: 'vision-model', choices: [{ index: 0, delta, finish_reason: null }] })}\n\ndata: ${JSON.stringify({ id: 'test', model: 'vision-model', choices: [{ index: 0, delta: {}, finish_reason: textOnly ? 'stop' : 'tool_calls' }], usage: { prompt_tokens: 50, completion_tokens: 20, total_tokens: 70 } })}\n\ndata: [DONE]\n\n`);
     } catch (error) { errors.push(error); res.writeHead(500); res.end(error.message); }

@@ -1,4 +1,4 @@
-import { resolveModelFallback } from './model-fallback.js';
+import { resolveModelFallback, pendingFallback } from './model-fallback.js';
 import { modelRoute } from './model-selection.js';
 import { isPrivateSource } from './content-capabilities.js';
 import { createModelCatalog } from './model-catalog.js';
@@ -94,34 +94,6 @@ export function createDshExecutor(ctx, { createUserMessage, SessionId, service, 
       return { handle, sessionId: String(sessionId) };
     } catch (error) { await handle.dispose(); throw error; }
   }
-  const routes = new WeakMap();
-  function roundRoute(agent, messageId, provider, model) {
-    let state = routes.get(agent);
-    const previous = state ? {...state} : null;
-    if (!state) {
-      const header = agent.session.requestHeader();
-      state = {original:header?.config ?? agent.options};
-      state.claimStop = agent.ctx.on('agent/inbox/claimed',({message,turn}) => { if (message.id === state.messageId) state.turn = turn; });
-      state.stop = agent.ctx.on('agent/request',async (request,next) => {
-        const config = await next();
-        const active = state.active && request.turn === state.turn;
-        if (!active) { state.stop(); state.claimStop(); routes.delete(agent); }
-        if (!active && (config.provider !== state.provider || config.model !== state.model)) return config;
-        const route = active ? state : state.original;
-        const {provider:oldProvider,model:oldModel,reasoningEffort,...other} = config;
-        return {...other,...(route.reasoningEffort !== undefined ? {reasoningEffort:route.reasoningEffort} : {}),provider:route.provider,model:route.model};
-      });
-      routes.set(agent,state);
-    }
-    Object.assign(state,{active:true,messageId,turn:undefined,provider,model});
-    return (rollback=false) => {
-      state.active = false;
-      if (rollback) {
-        if (previous) Object.assign(state,previous);
-        else { state.stop(); state.claimStop(); routes.delete(agent); }
-      }
-    };
-  }
   async function existingAnalysis({runId,role,workspaceId,provider,model}) {
     if (!['writer','review','investigate'].includes(role) || !domain().analysisSessions) return null;
     const workspace = await workspaces.resolve(workspaceId), cwd = await realpath(workspace.path);
@@ -137,7 +109,7 @@ export function createDshExecutor(ctx, { createUserMessage, SessionId, service, 
         if (!stored) continue;
         if (!stored.header.cwd || await realpath(stored.header.cwd) !== cwd) throw new Error('原分析会话工作区与持久绑定不匹配');
         handle = await ctx.agents.resume({resumeSessionId:id,agentOptions:{provider,model},async setup(agentCtx,resumed) {
-          await ctx.agentPresets.mount(agentCtx,resumed.session.header.agentPreset ?? 'ptc');
+          await ctx.agentPresets.mount(agentCtx,ctx.agentPresets.presetForSession(resumed.session) ?? 'ptc');
         }});
         agent = handle.agent;
       }
@@ -193,13 +165,21 @@ export function createDshExecutor(ctx, { createUserMessage, SessionId, service, 
     const message = createUserMessage({source:{kind:'dsh-message-console',form:'instructions',...(runId ? {runId} : {})},content:[{type:'text',text:serializeInput({role,input,...(['writer','review','investigate'].includes(role) && domain().analysisRoundContext ? {round:domain().analysisRoundContext(runId)} : {})})}]});
     const stopImages = memory ? ctx.on('llm/stream', (request, next) => request.sessionId === sessionId && !memory.isDispatch(request) ? memory.stream(request, message.id) : next()) : () => {};
     const stopImageTools = memory ? agent.ctx.tools.guard(exec => ['run_code', 'dmc_read_item', 'dmc_submit_result'].includes(exec.name) ? undefined : '含图决策升级只读取已采集数据并提交判断，图片由请求临时注入，不允许下载文件或创建附件') : () => {};
-    let ownedTurn, turnEnded = false, resolveEnd;
+    let ownedMessage = message.id, ownedTurn, turnEnded = false, resolveEnd;
     const turnEnd = new Promise(resolve => { resolveEnd = resolve; });
     const stopEvent = agent.ctx.on('session/event',(_session,event)=>{
-      if (String(_session.id) === sessionId && event.type === 'turn/end' && event.data.turn === ownedTurn) { turnEnded = true; clearTimeout(timer); routeStop?.(); resolveEnd(event); }
+      if (String(_session.id) === sessionId && event.type === 'turn/end' && event.data.turn === ownedTurn) {
+        const retry = pendingFallback(agent, ownedTurn);
+        if (retry) { ownedMessage = retry; return; }
+        turnEnded = true;
+        clearTimeout(timer);
+        // Session event listeners cannot append a model selection reentrantly.
+        queueMicrotask(() => routeStop?.());
+        resolveEnd(event);
+      }
     });
     const stopDiscard = agent.ctx.on('agent/inbox/discarded',({message:discarded})=>{ if (discarded.id === message.id && ownedTurn === undefined) { turnEnded = true; clearTimeout(timer); resolveEnd(null); } });
-    const stopClaim = agent.ctx.on('agent/inbox/claimed',({message:claimed,turn})=>{ if (claimed.id === message.id) ownedTurn = turn; });
+    const stopClaim = agent.ctx.on('agent/inbox/claimed',({message:claimed,turn})=>{ if (claimed.id === ownedMessage) ownedTurn = turn; });
     try {
       signal?.throwIfAborted();
       if (reused) {
@@ -213,14 +193,19 @@ export function createDshExecutor(ctx, { createUserMessage, SessionId, service, 
           try {
             domain().bindSession({sessionId,runId,role,workspaceId,cwd:reused.previous.cwd},{reuse:true}); switched = true;
             ctx.dshPromptAssembler.store.applySnapshot(sessionId,stagePreset(instructions,postHistoryInstruction));
-            routeStop = roundRoute(agent,message.id,provider,model);
+            const original = agent.model.current();
+            agent.model.select({ provider, model });
+            routeStop = () => {
+              agent.model.select(original);
+              routeStop = undefined;
+            };
             agent.followup(message);
             await ctx.sessions.flush(agent.session);
             maintenance.throwIfAborted(); signal?.throwIfAborted();
           } catch (error) {
             const queued = [...agent.inbox.nextTurn,...agent.inbox.nextStep].find(entry=>entry.id===message.id);
             if (queued) agent.inbox.remove(message.id);
-            routeStop?.(true); routeStop = undefined;
+            routeStop?.(); routeStop = undefined;
             try { ctx.dshPromptAssembler.store.applySnapshot(sessionId,previousAssembly ?? null); }
             finally { if (switched) domain().restoreSessionBinding(sessionId,runId,reused.previous); }
             throw error;

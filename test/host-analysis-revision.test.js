@@ -24,13 +24,13 @@ test('cold original Agent revises an analysis through real PTC with permissions 
         assert.deepEqual(request.tools.map(tool => tool.name), ['run_code']);
         calls++;
         let code;
-        if (calls === 1) code = `return await tools.dmc_submit_result(${JSON.stringify({ kind: 'analysis', operationKey: 'initial', analysis })});`;
-        else if (calls === 2) code = 'return await tools.dmc_read_item({section:"analysis"});';
+        if (calls === 1) code = `inspect(await tools.dmc_submit_result(${JSON.stringify({ kind: 'analysis', operationKey: 'initial', analysis })}));`;
+        else if (calls === 2) code = 'inspect(await tools.dmc_read_item({section:"analysis"}));';
         else if (calls === 3) {
           const current = JSON.parse(request.messages.findLast(message => message.role === 'tool').content[0].text);
           assert.equal(current.analysis.summary, analysis.summary);
           revisionInput = { operationKey: 'completion-report', analysis: { ...analysis, summary: '验证完成：已确认问题', evidence: 'confirmed' }, reason: '收到验证报告', evidenceRefs: ['report:offline-fixture'] };
-          code = `return await tools.dmc_revise_analysis(${JSON.stringify(revisionInput)});`;
+          code = `inspect(await tools.dmc_revise_analysis(${JSON.stringify(revisionInput)}));`;
         } else throw new Error('Unexpected model request after result submission');
         yield { type: 'block-start', index: 0, blockType: 'tool-call' };
         yield { type: 'block-end', index: 0, block: { type: 'tool-call', id: `revision-call-${calls}`, name: 'run_code', arguments: JSON.stringify({ code, description: '验收分析修订' }) } };
@@ -57,7 +57,7 @@ test('cold original Agent revises an analysis through real PTC with permissions 
     await handle.dispose(); await store.close(); await store.start();
     await service.saveSource({ ...service.source(source.id), context: '初次保存后更新的来源配置' }, source.id);
     handle = await ctx.agents.resume({ resumeSessionId: sessions.SessionId(sessionId), agentOptions: { provider: 'offline-revision', model: 'worker' }, setup });
-    assert.ok(ctx.tools.schemas(handle.agent).some(tool => tool.name === 'dmc_revise_analysis'));
+    assert.ok(f.schemas(handle.agent).some(tool => tool.name === 'dmc_revise_analysis'));
     await send('报告已到达，读取当前分析并修订');
     assert.equal(calls, 3); assert.equal(service.item(item.id).analysisRevision, 2);
     assert.equal(service.item(item.id).analysis.summary, revisionInput.analysis.summary);
@@ -66,7 +66,7 @@ test('cold original Agent revises an analysis through real PTC with permissions 
     const log = await ctx.sessionQuery.readSession(sessionId);
     assert.ok(log.events.some(event => event.type === 'tool/ptc-dispatch' && event.data.name === 'dmc_revise_analysis'));
     assert.equal(log.events.filter(event => event.type === 'turn/end').length, 2);
-    const tool = ctx.tools.get('dmc_revise_analysis', handle.agent), exec = { agent: handle.agent, callId: 'blocked', concludeTurn() { throw new Error('must not conclude rejected submission'); } };
+    const tool = f.schemas(handle.agent).find(tool => tool.name === 'dmc_revise_analysis'), exec = { agent: handle.agent, callId: 'blocked', concludeTurn() { throw new Error('must not conclude rejected submission'); } };
     const { setSandboxMode } = await f.load('dsh-sandbox-policy');
     setSandboxMode(handle.agent.session, 'read-only');
     await assert.rejects(tool.execute(revisionInput, exec), /只读/);
@@ -75,7 +75,7 @@ test('cold original Agent revises an analysis through real PTC with permissions 
     await assert.rejects(tool.execute(revisionInput, exec), /计划模式/);
     plan.set(handle.agent, false);
     const ordinary = await ctx.agents.create({ sessionId: sessions.SessionId('ordinary-no-analysis-revision'), meta: { cwd: workspace }, agentOptions: { provider: 'offline-revision', model: 'worker' }, setup });
-    assert.equal(ctx.tools.schemas(ordinary.agent).some(entry => entry.name === 'dmc_revise_analysis'), false);
+    assert.equal(f.schemas(ordinary.agent).some(entry => entry.name === 'dmc_revise_analysis'), false);
     await assert.rejects(tool.execute(revisionInput, { ...exec, agent: ordinary.agent }), /不匹配/);
     await ordinary.dispose();
     assert.equal(service.runs(item.id, {}).total, 2);

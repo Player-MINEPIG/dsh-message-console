@@ -24,7 +24,7 @@ test('real PTC reuses earliest analysis session warm and cold with current recei
     if(request.model==='read-only'||text.includes('HUMAN_HISTORY')||text.includes('HOLD_HUMAN')){
      yield {type:'block-start',index:0,blockType:'text'};yield {type:'block-end',index:0,block:{type:'text',text:'保留人工讨论'}};yield {type:'finish',reason:{kind:'stop'}};return;
     }
-    const code=`return await tools.dmc_submit_result(${JSON.stringify({kind:'analysis',operationKey:'same-public-key',analysis:{...analysis,summary:`轮次${calls}`}})});`;
+    const code=`inspect(await tools.dmc_submit_result(${JSON.stringify({kind:'analysis',operationKey:'same-public-key',analysis:{...analysis,summary:`轮次${calls}`}})}));`;
     yield {type:'block-start',index:0,blockType:'tool-call'};yield {type:'block-end',index:0,block:{type:'tool-call',id:`reuse-${calls}`,name:'run_code',arguments:JSON.stringify({code,description:'合成保存'})}};yield {type:'finish',reason:{kind:'tool-calls'}};
    }
   }
@@ -88,7 +88,7 @@ test('a stage settles its own turn and never cancels a queued human turn; timeou
     if(text.includes('LONG_HUMAN')){humanStarted();await new Promise(resolve=>releaseHuman=resolve);yield {type:'block-start',index:0,blockType:'text'};yield {type:'block-end',index:0,block:{type:'text',text:'人工轮完成'}};yield {type:'finish',reason:{kind:'stop'}};return;}
     if(mode==='timeout'){await new Promise((resolve,reject)=>{if(request.signal.aborted)reject(request.signal.reason);else request.signal.addEventListener('abort',()=>reject(request.signal.reason),{once:true});});return;}
     if(mode==='queue-human'){agent.followup(llm.createUserMessage({source:{kind:'user',form:'instructions'},content:[{type:'text',text:'LONG_HUMAN'}]}));}
-    const code=`return await tools.dmc_submit_result(${JSON.stringify({kind:'analysis',operationKey:'save',analysis})});`;
+    const code=`inspect(await tools.dmc_submit_result(${JSON.stringify({kind:'analysis',operationKey:'save',analysis})}));`;
     yield {type:'block-start',index:0,blockType:'tool-call'};yield {type:'block-end',index:0,block:{type:'tool-call',id:'boundary-call',name:'run_code',arguments:JSON.stringify({code,description:'边界合成保存'})}};yield {type:'finish',reason:{kind:'tool-calls'}};
    }
   }
