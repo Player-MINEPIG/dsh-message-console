@@ -21,12 +21,12 @@ const scenarios = [
   { id: 'resolved', payload: choice(ambiguous), certain: true, roles: ['decision-escalation','writer','supervisor'], draft: 'ready' },
   { id: 'draft', payload: choice(decisive), roles: ['writer','supervisor'], draft: 'ready' },
   { id: 'blocked', payload: choice(decisive), roles: ['writer','supervisor'], draft: 'blocked' },
-  { id: 'missing-probabilities', payload: { answers: { reply: { type: 'choice', choice: 'draft' }, importance: { type: 'choice', choice: '1', probabilities: { '0': 0, '1': 1, '2': 0, '3': 0 } } } }, roles: [], error: /probabilities/ },
-  { id: 'upstream-error', roles: [], error: { native: /native 响应不完整/, custom: /HTTP 401/ } },
+  { id: 'missing-probabilities', payload: { answers: { reply: { type: 'choice', choice: 'draft' }, importance: { type: 'choice', choice: '1', probabilities: { '0': 0, '1': 1, '2': 0, '3': 0 } } } }, roles: [], error: /未提供完整选项概率/ },
+  { id: 'upstream-error', roles: [], error: { native: /native response incomplete/, custom: /HTTP 401/ } },
 ];
 
-test('pinned Jev 0.3.6 native and custom services drive workflows and durable review records', { timeout: 20_000 }, async t => {
-  assert.equal(jevPackage.version, '0.3.6');
+test('pinned Jev 0.3.4 native and custom services drive workflows and durable review records', { timeout: 20_000 }, async t => {
+  assert.equal(jevPackage.version, '0.3.4');
   const ctx = new Context(), directory = await mkdtemp(join(tmpdir(), 'dmc-jev-workflow-'));
   let scenario, nativeRequest, customRequest, nativeCalls = 0, customCalls = 0;
   try {
@@ -114,13 +114,14 @@ test('pinned Jev 0.3.6 native and custom services drive workflows and durable re
           if (backend === 'native') {
             assert.equal(nativeRequest.provider, 'offline'); assert.equal(nativeRequest.model, 'native-model');
             assert.deepEqual(nativeRequest.tools, []);
-            assert.match(nativeRequest.system, /自报的估计值/);
+            for (const question of Object.values(request.questions)) assert.match(question.instructions, /probabilities.*自报的估计值/);
           }
           if (current.error) {
             const expectedError = current.error[backend] ?? current.error;
             assert.equal(report.failed, 1); assert.equal(run.status, 'failed');
             assert.match(run.decision.error, expectedError); assert.match(run.error, expectedError);
-            assert.equal(run.decision.output, undefined); assert.equal(item.analysis, null);
+            if (current.id === 'missing-probabilities') assert.deepEqual(run.decision.output.answers, current.payload.answers);
+            else assert.equal(run.decision.output, undefined); assert.equal(item.analysis, null);
           } else {
             assert.equal(report.completed, 1); assert.equal(run.status, 'completed');
             assert.deepEqual(run.decision.output.answers, current.payload.answers);

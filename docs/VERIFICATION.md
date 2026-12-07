@@ -6,9 +6,10 @@
 
 维护使用 `dev` 开发集成基线和 `main` 正式基线。分支、正常 Linux 测试、AWS 部署与正式验收步骤见[开发与维护流程](DEVELOPMENT.md)。
 
-Node.js `^22.19.0 || >=24`，DSH `0.2.1-rc.2`，Cordis `4.0.5`。本版本仅声明这一宿主组合的兼容性，不自动升级宿主。首次使用新版存储时会迁移本插件的旧 JSON 数据，见[数据迁移说明](STORAGE.md)。
+Node.js `^24.22.3 || >=26.13.1`，DSH `0.2.3-alpha.3`，Cordis `4.2.0-alpha.2` 或 `4.2.0-alpha.3`。本版本仅声明这一宿主组合的兼容性，不自动升级宿主。首次使用新版存储时会迁移本插件的旧 JSON 数据，见[数据迁移说明](STORAGE.md)。
 
 ```sh
+npm run setup:jev
 npm ci
 npm run check
 npm run demo
@@ -18,7 +19,7 @@ npm run demo
 
 ## 验证与扩展
 
-`npm test` 覆盖状态、并发审核、发送不确定性、失败恢复、GitHub 协议和 HTTP 入口。开发依赖锁定[安装说明](INSTALLATION.md)中的 Assembler 1.1.3 发布包和 Jev 0.3.6 提交，默认运行 native/custom 共享服务到工作流与持久记录的离线测试；native 使用真实 DSH LLM 服务和合成适配器，custom 拦截 HTTP 并返回合成响应，生成与监督使用合成执行器。可使用本机 DSH 安装执行额外的离线宿主测试（不加载默认 profile 或真实模型凭据）：
+`npm test` 覆盖状态、并发审核、发送不确定性、失败恢复、GitHub 协议和 HTTP 入口。开发依赖锁定[安装说明](INSTALLATION.md)中的 Assembler 1.2.1 提交和 Jev 0.3.4 提交，默认运行 native/custom 共享服务到工作流与持久记录的离线测试；native 使用真实 DSH LLM 服务和合成适配器，custom 拦截 HTTP 并返回合成响应，生成与监督使用合成执行器。可使用本机 DSH 安装执行额外的离线宿主测试（不加载默认 profile 或真实模型凭据）：
 
 ```sh
 DMC_DSH_ROOT=/absolute/path/to/dsh-install node --test test/host.test.js

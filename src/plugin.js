@@ -39,8 +39,8 @@ export async function apply(ctx, config) {
   await installAgentTools(ctx, service);
   ctx.provide('messageConsole', service);
   ctx.effect(() => () => service.close());
-  ctx.inject(['webServer', 'connection'], web => {
-    web.effect(() => web.webServer.register({ kind: 'prefix', path: '/api/dsh-message-console', handler: createHandler(service, req => web.connection.admit(req)) }));
+  ctx.inject(['webServer'], web => {
+    web.effect(() => web.webServer.register({ kind: 'prefix', path: '/api/dsh-message-console', handler: createHandler(service) }));
   });
   if (config.autoSchedule !== false) service.startScheduler();
 }

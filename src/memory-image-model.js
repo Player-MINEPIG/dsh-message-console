@@ -19,15 +19,18 @@ export function memoryImageStore(images, onProjection = () => {}) {
     async readImageRequest(ref, target, signal) {
       signal?.throwIfAborted();
       const source = find(ref);
-      if (![target.width, target.height, target.maxBytes].every(value => Number.isSafeInteger(value) && value > 0)) throw new Error('临时图片请求规格无效');
+      const maxBytes = target.maxImageBytes ?? target.maxBytes;
+      const preferred = target.imageTargetBytes ?? maxBytes;
+      if (preferred > maxBytes || ![preferred, target.width, target.height, maxBytes].every(value => Number.isSafeInteger(value) && value > 0)) throw new Error('临时图片请求规格无效');
       let data = source.data;
-      if (target.width < ref.width || target.height < ref.height || data.length > target.maxBytes) {
+      if (target.width < ref.width || target.height < ref.height || data.length > preferred) {
         for (const quality of [85, 70, 50, 30]) {
           signal?.throwIfAborted();
           data = await sharp(source.data).resize({ width: Math.min(target.width, ref.width), height: Math.min(target.height, ref.height), fit: 'inside', withoutEnlargement: true }).toColourspace('srgb').jpeg({ quality }).toBuffer();
-          if (data.length <= target.maxBytes) break;
+          if (data.length <= preferred) break;
         }
       }
+      if (data.length > maxBytes) throw new ImageInputError('临时图片超过模型允许的字节上限，未转发图片。');
       const metadata = await sharp(data).metadata();
       signal?.throwIfAborted();
       onProjection(ref.attachmentId, { sha256: digest(data), bytes: data.length, width: metadata.width, height: metadata.height, mediaType: 'image/jpeg' });
@@ -56,7 +59,7 @@ async function magpieAdapter(module, config, store, model, signal) {
 export async function openMemoryImageModel(ctx, { provider, model, images, signal }) {
   signal?.throwIfAborted();
   const route = ctx.llm.listConfigurableProviders().find(entry => entry.provider === provider);
-  const entries = ctx.get?.('configEditor')?.entries() ?? [...(ctx.root?.get('loader')?.entries() ?? [])];
+  const entries = ctx.get?.('configEditor')?.entries() ?? [...(ctx.loader?.entries() ?? [])];
   const matches = entries.flatMap(entry => {
     if (!entry.fiber) return [];
     const module = entry.moduleNamespace;
@@ -64,7 +67,10 @@ export async function openMemoryImageModel(ctx, { provider, model, images, signa
       const config = module.resolveConfig(entry.fiber.config);
       return config.providerId === provider ? [{ entry, kind: 'magpie', config }] : [];
     }
-    return route && (entry.options.id === route.settingsNs || entry.id === route.settingsNs) && module?.PiAiAdapter && entry.fiber.config.providers?.get?.()?.[provider] ? [{ entry, kind: 'pi-ai' }] : [];
+    if (!route || !module?.PiAiAdapter || ![entry.options.id, entry.id].includes(route.settingsNs)) return [];
+    const providers = entry.fiber.config.providers;
+    const config = (providers?.get?.() ?? providers)?.[provider];
+    return config ? [{ entry, kind: 'pi-ai', config }] : [];
   });
   if (matches.length !== 1) throw new ImageInputError(matches.length > 1 ? '所选模型对应多个生效配置，无法确定图片转发路线，请检查宿主模型配置。' : '当前模型路线不支持内存图片转发，或未找到所选模型的生效配置。');
   const { entry, kind, config } = matches[0];
@@ -75,12 +81,15 @@ export async function openMemoryImageModel(ctx, { provider, model, images, signa
   try {
     const namespace = await entry.parent.tree.import('@deepseek-ai/dsh-llm');
     const Runtime = namespace.default;
-    const scope = ctx.isolate('llm').isolate('attachments').isolate('settings').isolate('authorization');
+    const scope = ctx.isolate('llm').isolate('attachments').isolate('settings').isolate('authorization').isolate('piAiProviders');
     owner = await scope.plugin({ async apply(child) {
       child.provide('attachments', store);
-      llm = new Runtime(child);
+      await child.plugin(Runtime);
+      llm = child.get('llm');
       if (kind === 'magpie') llm.registerAdapter([provider], await magpieAdapter(module, config, store, model, signal));
-      else await child.plugin({ Config: module.Config, inject: module.inject, apply: module.apply }, { providers: { [provider]: structuredClone(entry.fiber.config.providers.get()[provider]) } });
+      else await child.plugin({ Config: module.Config, inject: module.inject, apply: module.apply }, {
+        providers: { [provider]: structuredClone(config) },
+      });
     } });
     const info = await llm.resolveModelInfo(provider, model, signal);
     if (!info.inputModalities?.includes('image')) throw new ImageInputError('内存转发路线未声明支持图片，未调用模型。');

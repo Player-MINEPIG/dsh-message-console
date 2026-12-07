@@ -14,6 +14,7 @@ test('memory image resolver respects projection size, checks references, support
   await assert.rejects(store.readImageRequest(image.ref, { width: 0, height: 60, maxBytes: 1000 }), /规格/);
   const controller = new AbortController(); controller.abort(new Error('cancelled'));
   await assert.rejects(store.readImageRequest(image.ref, { width: 60, height: 60, maxBytes: 1000 }, controller.signal), /cancelled/);
+  await assert.rejects(store.readImageRequest(image.ref, { width: 120, height: 80, maxImageBytes: 8, imageTargetBytes: 4 }), /字节上限/);
   store.clear(); await assert.rejects(store.readImage(image.ref), /不匹配/);
 });
 

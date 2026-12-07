@@ -9,14 +9,14 @@ async function jsonBody(req) {
   }
   return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
 }
-function createHandler(service, admission) {
-  return async (req, res) => {
+function createHandler(service, admission = (_req, peer) => peer?.principal?.kind === 'owner' ? peer : { rejection: 403 }) {
+  return async (req, res, peer) => {
     const send = (status, data) => {
       res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
       res.end(JSON.stringify(data));
     };
     try {
-      const accepted = admission(req);
+      const accepted = admission(req, peer);
       if (!accepted || "rejection" in accepted) return send(accepted?.rejection ?? 403, { error: "宿主认证未通过" });
       const url = new URL(req.url, "http://local");
       if (!url.pathname.startsWith(`${ROOT}/`)) return send(404, { error: "路径不存在" });

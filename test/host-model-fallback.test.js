@@ -23,7 +23,7 @@ test('real DSH warm and cold reports recover removed providers and retired model
     const followup=request.messages.some(m=>m.role==='user'&&JSON.stringify(m.content).includes('REPORT'));
     if(followup){yield {type:'block-start',index:0,blockType:'text'};yield {type:'block-end',index:0,block:{type:'text',text:'保留既有历史并处理回报'}};yield {type:'finish',reason:{kind:'stop'}};return;}
     const analysis={summary:'合成',importance:0,urgent:false,reason:'合成验证',intervention:'none',evidence:'confirmed'};
-    yield {type:'block-start',index:0,blockType:'tool-call'};yield {type:'block-end',index:0,block:{type:'tool-call',id:'save-once',name:'run_code',arguments:JSON.stringify({code:`return await tools.dmc_submit_result(${JSON.stringify({kind:'analysis',operationKey:'save-once',analysis})});`,description:'保存合成分析'})}};yield {type:'finish',reason:{kind:'tool-calls'}};
+    yield {type:'block-start',index:0,blockType:'tool-call'};yield {type:'block-end',index:0,block:{type:'tool-call',id:'save-once',name:'run_code',arguments:JSON.stringify({code:`inspect(await tools.dmc_submit_result(${JSON.stringify({kind:'analysis',operationKey:'save-once',analysis})}));`,description:'保存合成分析'})}};yield {type:'finish',reason:{kind:'tool-calls'}};
    }
   }
   const old=ctx.llm.registerAdapter(['old-provider'],new Offline());ctx.llm.registerAdapter(['current-provider'],new Offline());
@@ -42,13 +42,17 @@ test('real DSH warm and cold reports recover removed providers and retired model
   handle=await ctx.agents.resume({resumeSessionId:id,agentOptions:{provider:'old-provider',model:'original'},async setup(agentCtx,resumed){await ctx.agentPresets.mount(agentCtx,resumed.session.header.agentPreset);}});agent=handle.agent;
   assert.equal((await report()).kind,'completed');assert.deepEqual(requests.at(-1),{provider:'current-provider',model:'v2'});
   let override={provider:'current-provider',model:'retired'};
-  const stop=agent.ctx.on('agent/request',async(_event,next)=>({...await next(),...override}));retired=true;
+  agent.model.select(override);retired=true;
   assert.equal((await report()).kind,'completed');assert.equal(requests.at(-1).model,'v2');
-  override={provider:'current-provider',model:'broken'};
+  override={provider:'current-provider',model:'broken'};agent.model.select(override);
   const before=requests.length;assert.equal((await report()).kind,'completed');assert.deepEqual(requests.slice(before).map(r=>r.model),['broken','v2']);
+  assert.deepEqual(agent.model.current(), override, 'restore the chosen model after fallback');
+  const events = agent.session.snapshotEvents();
+  assert.equal(events.filter(e => e.type === 'user/message' && e.data.source?.purpose === 'model-fallback').length, 4);
+  assert.equal(events.filter(e => e.type === 'user/message' && e.data.source?.kind === 'synthetic-task-report').length, 4);
   defaultBroken=true;
   const start=requests.length,reason=await report();assert.notEqual(reason.kind,'completed');assert.match(JSON.stringify(reason),/全局默认模型不可用/);assert.equal(reason.error.code,'HTTP_ERROR');assert.equal(reason.error.status,503);assert.deepEqual(requests.slice(start).map(r=>r.model),['broken','v2']);
-  stop();
+
   assert.equal(agent.session.snapshotEvents().filter(e=>e.type==='tool/ptc-dispatch'&&e.data.name==='dmc_submit_result').length,1,'model retry never repeats prior tools');
   const headers=agent.session.snapshotEvents().filter(e=>e.type==='request/header').map(e=>e.data.header.config.model);
   assert.ok(headers.includes('broken'));assert.ok(headers.includes('v2'));assert.equal(store.receipt(id,'fallback-run').id,receipt.id);

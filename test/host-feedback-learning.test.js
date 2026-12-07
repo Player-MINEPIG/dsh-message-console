@@ -119,22 +119,22 @@ test('real PTC learning tools preserve proposal receipts and session history wit
     }
     ctx.llm.registerAdapter(['offline-learning'], new Offline());
     const executorOwner = await f.executorOwner(service), { executor } = executorOwner;
-    actions.push(`const batch = await tools.dmc_read_learning({section:'batch'}); const cases = await tools.dmc_read_learning({section:'cases',page:1,pageSize:10}); return {batch,cases,hasApply:typeof tools.dmc_apply_learning !== 'undefined',proposal:await tools.dmc_propose_learning(${JSON.stringify(proposal)})};`);
+    actions.push(`const batch = await tools.dmc_read_learning({section:'batch'}); const cases = await tools.dmc_read_learning({section:'cases',page:1,pageSize:10}); inspect(JSON.stringify({batch,cases,hasApply:typeof tools.dmc_apply_learning !== 'undefined',proposal:await tools.dmc_propose_learning(${JSON.stringify(proposal)})}));`);
     const receipt = await executor.learn({ batchId: 'batch-a', source: { ...source, workspaceId: registeredWorkspace.id }, settings: { writerProvider: 'offline-learning', writerModel: 'm' }, recordSession: id => { sessionId = id; } });
     assert.equal(receipt.id, 'learning-receipt'); assert.equal(receipt.proposal.status, 'pending'); assert.equal(writes, 1);
     assert.equal(bindings.get(sessionId).runId, undefined);
     assert.match(JSON.stringify(requests[0].messages), /HOST_WORKSPACE_POLICY_SENTINEL/);
     assert.match(JSON.stringify(requests[0].messages), /workspace-write/);
-    assert.match(JSON.stringify(requests[0].messages), /Approval policy: ask/);
+    assert.ok(ctx.agents.get(sessionId).session.snapshotEvents().some(e => e.type === 'approval/policy' && e.data.policy === 'ask'));
     const stored = await ctx.sessionQuery.readSession(sessionId);
     assert.ok(stored.events.some(event => event.type === 'tool/ptc-dispatch' && event.data.name === 'dmc_read_learning'));
     assert.ok(stored.events.some(event => event.type === 'tool/ptc-dispatch' && event.data.name === 'dmc_propose_learning'));
     assert.match(JSON.stringify(stored.events), /hasApply.*false/);
     assert.equal((await ctx.sessionPersistence.list()).find(row => row.header.id === sessionId).header.agentPreset, 'ptc');
     assert.ok(registeredWorkspace.sessionIds.includes(sessionId));
-    const schemasFor = handle => ctx.tools.schemas(handle.agent).map(tool => tool.name);
+    const schemasFor = handle => f.schemas(handle.agent).map(tool => tool.name);
     assert.ok(ctx.agents.get(sessions.SessionId(sessionId)), 'completed learning keeps its original Agent available for followup');
-    const querySchema = ctx.tools.schemas(ctx.agents.get(sessions.SessionId(sessionId))).find(tool => tool.name === 'dmc_read_learning');
+    const querySchema = f.schemas(ctx.agents.get(sessions.SessionId(sessionId))).find(tool => tool.name === 'dmc_read_learning');
     assert.ok(querySchema.parameters.properties.field.enum.includes('learningGuidance'));
     assert.match(querySchema.parameters.properties.field.description, /target:"global"/);
     assert.match(querySchema.description, /source 的文字偏好使用 settings/);
@@ -149,7 +149,7 @@ test('real PTC learning tools preserve proposal receipts and session history wit
       return JSON.stringify(resumed.agent.session.snapshotEvents().slice(before));
     };
     const { setSandboxMode } = await f.load('dsh-sandbox-policy');
-    const call = `return await tools.dmc_propose_learning(${JSON.stringify(proposal)});`;
+    const call = `inspect(await tools.dmc_propose_learning(${JSON.stringify(proposal)}));`;
     setSandboxMode(resumed.agent.session, 'read-only'); assert.match(await send(call), /只读|read-only/);
     setSandboxMode(resumed.agent.session, 'workspace-write'); ctx.agentPresets.serviceFor(resumed.agent, 'planMode').set(resumed.agent, true);
     assert.match(await send(call), /计划模式/);
@@ -174,7 +174,7 @@ test('real PTC persists a SQLite proposal, freezes original content and applies 
       async resolveModel(provider, id) { return { provider, id, name: id }; }
       async *stream(request) {
         requests.push(structuredClone(request));
-        const code = `const batch=await tools.dmc_read_learning({section:'batch'}); const page=await tools.dmc_read_learning({section:'cases',page:1,pageSize:10}); const entry=page.items[0]; const raw=await tools.dmc_read_learning({section:'body',caseId:entry.id,offset:0,length:16000}); if(!raw.text.includes('FROZEN_ORIGINAL_BODY'))throw new Error('wrong original'); const config=await tools.dmc_read_learning({section:'configuration',target:'global',field:'learningGuidance'}); if(config.text!=='BEFORE_GUIDANCE')throw new Error('wrong guidance'); return await tools.dmc_propose_learning({operationKey:'sqlite-proposal',summary:'按评价调整通用指导并记住来源知识',changes:[{target:'global',field:'learningGuidance',after:'AFTER_GUIDANCE',caseIds:[entry.id]},{target:'source',field:'textMaterial',materialName:'已确认知识',after:'LEARNED_SOURCE_KNOWLEDGE',caseIds:[entry.id]}]});`;
+        const code = `const batch=await tools.dmc_read_learning({section:'batch'}); const page=await tools.dmc_read_learning({section:'cases',page:1,pageSize:10}); const entry=page.items[0]; const raw=await tools.dmc_read_learning({section:'body',caseId:entry.id,offset:0,length:16000}); if(!raw.text.includes('FROZEN_ORIGINAL_BODY'))throw new Error('wrong original'); const config=await tools.dmc_read_learning({section:'configuration',target:'global',field:'learningGuidance'}); if(config.text!=='BEFORE_GUIDANCE')throw new Error('wrong guidance'); await tools.dmc_propose_learning({operationKey:'sqlite-proposal',summary:'按评价调整通用指导并记住来源知识',changes:[{target:'global',field:'learningGuidance',after:'AFTER_GUIDANCE',caseIds:[entry.id]},{target:'source',field:'textMaterial',materialName:'已确认知识',after:'LEARNED_SOURCE_KNOWLEDGE',caseIds:[entry.id]}]});`;
         yield { type: 'block-start', index: 0, blockType: 'tool-call' };
         yield { type: 'block-end', index: 0, block: { type: 'tool-call', id: `call-db-${requests.length}`, name: 'run_code', arguments: JSON.stringify({ code, description: '冻结案例读取与持久化建议验收' }) } };
         yield { type: 'finish', reason: { kind: 'tool-calls' } };

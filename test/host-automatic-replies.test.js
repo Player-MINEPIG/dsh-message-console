@@ -47,7 +47,7 @@ test('real DSH PTC writer and supervisor tools send the disclosed exact floor re
           submission = { kind: 'supervision', operationKey: 'review', approved: true, reason: '合成标识、事实及目标已核对' };
         }
         yield { type: 'block-start', index: 0, blockType: 'tool-call' };
-        yield { type: 'block-end', index: 0, block: { type: 'tool-call', id: `auto-${requests.length}`, name: 'run_code', arguments: JSON.stringify({ code: `return await tools.dmc_submit_result(${JSON.stringify(submission)});`, description: '隔离合成自动回复验收' }) } };
+        yield { type: 'block-end', index: 0, block: { type: 'tool-call', id: `auto-${requests.length}`, name: 'run_code', arguments: JSON.stringify({ code: `inspect(await tools.dmc_submit_result(${JSON.stringify(submission)}));`, description: '隔离合成自动回复验收' }) } };
         yield { type: 'finish', reason: { kind: 'tool-calls' } };
       }
     }

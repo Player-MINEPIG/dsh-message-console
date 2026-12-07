@@ -56,13 +56,14 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
-          node-version: '24.22.0'
+          node-version: '24.23.0'
           cache: npm
       - name: Check fixed verification candidate
         if: ${{ github.event_name == 'workflow_dispatch' }}
         run: node scripts/ci/promote.js verify
         env:
           CANDIDATE_SHA: ${{ inputs.candidate_sha }}
+      - run: npm run setup:jev
       - run: npm ci --no-audit --no-fund
       - run: npm run setup:runtime
       - name: Run normal tests including real DSH and PTC
@@ -132,7 +133,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
-          node-version: '24.22.0'
+          node-version: '24.23.0'
       - name: Resolve successful candidate artifact
         id: candidate
         run: node scripts/ci/promote.js resolve
