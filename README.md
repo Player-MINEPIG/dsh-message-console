@@ -14,7 +14,7 @@
 
 ## Quick start
 
-当前开发分支适配 DSH `0.2.3-alpha.3`。旧版 Release 安装包不包含这次适配。使用 Node.js `^24.22.3 || >=26.13.1`、npm、curl 和 tar，在本仓库的 `dev` 分支根目录准备安装包。
+当前开发分支适配 DSH `0.3.0-rc.1`，保留对 `0.2.3-alpha.3` 的支持。旧版 Release 安装包不包含这次适配。使用 Node.js `^24.22.3 || >=26.13.1`、npm、curl 和 tar，在本仓库的 `dev` 分支根目录准备安装包。
 
 ```sh
 npm run setup:jev
@@ -26,7 +26,7 @@ npm pack ./.local/ci/jev --pack-destination .local/packages
 npm pack --pack-destination .local/packages
 ```
 
-三个包依次为 [Assembler 1.2.1](https://github.com/Player-MINEPIG/dsh-prompt-assembler/tree/7777ef34d3ca385494b029e8576b157eda0b6114)、[Jev 0.3.4](https://github.com/Player-MINEPIG/dsh-orchestration/tree/85c74b6e96bc170418a8f8ade891088084c9bfb7/packages/jev) 和看点什么。Jev 使用链接中的共享决策实现，只安装该子包。已有兼容服务可直接复用。
+三个包依次为 [Assembler 1.2.2](https://github.com/Player-MINEPIG/dsh-prompt-assembler/tree/5e072d525ef47093bb7d60395ba6ebc73ff2c328)、[Jev 0.3.4](https://github.com/Player-MINEPIG/dsh-orchestration/tree/bd030635e3b6447e48c8743d69a3a1cfa4f15ff5/packages/jev) 和看点什么。Jev 使用链接中的共享决策实现，只安装该子包。从旧宿主升级时，先确认这两个共享插件的 `engines.dsh` 都包含 `0.3.0-rc.1`。旧版 Jev 也可能显示 0.3.4。
 
 ### GUI 安装（官方桌面端与 Web）
 
@@ -37,8 +37,8 @@ npm pack --pack-destination .local/packages
 先等待在途工作结束并停止目标 Host。保留安装包目录。已有兼容宿主或共享插件时跳过对应安装命令。
 
 ```sh
-npm install -g @deepseek-ai/dsh@0.2.3-alpha.3
-dsh plugin --profile web add "$PWD/.local/packages/dsh-prompt-assembler-1.2.1.tgz"
+npm install -g @deepseek-ai/dsh@0.3.0-rc.1
+dsh plugin --profile web add "$PWD/.local/packages/dsh-prompt-assembler-1.2.2.tgz"
 dsh plugin --profile web add "$PWD/.local/packages/dsh-jev-plugin-0.3.4.tgz"
 dsh plugin --profile web add "$PWD/.local/packages/dsh-message-console-1.0.1.tgz"
 dsh web
@@ -48,7 +48,7 @@ dsh web
 
 ### 首次使用
 
-1. 按 [Jev 仓库说明](https://github.com/Player-MINEPIG/dsh-orchestration/tree/85c74b6e96bc170418a8f8ade891088084c9bfb7/packages/jev)配置决策 profile，可使用 DSH 普通模型或 Jev 服务。
+1. 按 [Jev 仓库说明](https://github.com/Player-MINEPIG/dsh-orchestration/tree/bd030635e3b6447e48c8743d69a3a1cfa4f15ff5/packages/jev)配置决策 profile，可使用 DSH 普通模型或 Jev 服务。
 2. 打开 **看点什么 → 全局配置**，选择模型并配置 GitHub / B站凭据。
 3. 在 **添加来源** 中选择 GitHub 仓库、B站视频或私信，绑定已有工作区并保存。
 4. 点击 **刷新并整理**；首次采集的历史内容可用 **整理已有数据** 分析。

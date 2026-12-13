@@ -1,9 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Session, SessionId } from '@deepseek-ai/dsh-session';
+import { Context } from '@deepseek-ai/cordis';
+import { SessionId } from '@deepseek-ai/dsh-session';
+import { Session } from '@deepseek-ai/dsh-session-store';
+import PersistedSessionData from '@deepseek-ai/dsh-session-data-persisted';
 import { createUserMessage } from '@deepseek-ai/dsh-llm';
 import { resolve } from 'node:path';
 import { createDshExecutor, sessionFailure } from '../src/dsh.js';
+
+const sessionContext = new Context();
+test.before(async () => { await sessionContext.plugin(PersistedSessionData); });
+test.after(async () => { await sessionContext.fiber.dispose(); });
+
+async function detachedSession(id, seed) {
+  const data = await sessionContext.sessionData.create(id, { cwd: '/tmp' }, { seed });
+  return Session.fromData(data, { mode: seed ? 'restore' : 'create' });
+}
 
 function fixture({ noSubmission = false, failFinalFlush = false, unavailable = false, failAttach = false, storageDirectory = resolve('.local'), discardInput = false, afterFollowup }  = {}) {
   const created = [], snapshots = [], inputs = [], attached = [], cancellations = [], bindings = new Map(); let flushes = 0, disposed = 0;
@@ -11,7 +23,7 @@ function fixture({ noSubmission = false, failFinalFlush = false, unavailable = f
     workspaceRegistry: { list:()=>[], get:id=>id==='ws-1'?{path:'/tmp',status:async()=>unavailable?'missing-dir':'ok',attachSession:async id=>{assert.ok(flushes>0);if(failAttach)throw new Error('attach failed');attached.push(id);}}:undefined },
     agents: { async create(options) {
       created.push(options);
-      const session = Session.create(options.sessionId);
+      const session = await detachedSession(options.sessionId);
       let events = [];const hooks=new Map();const emit=(name,...args)=>{for(const fn of hooks.get(name)??[])fn(...args);};
       const agent = { ctx:{on(name,fn){if(!hooks.has(name))hooks.set(name,new Set());hooks.get(name).add(fn);return ()=>hooks.get(name).delete(fn);}},session, inbox:{nextStep:[]}, inject(message){this.send(message,'next-step',false);}, send(message,target,wakeup){assert.equal(wakeup,false);this.inbox.nextStep.push(message);session.append('agent/inbox/spliced',{target,start:0,inserted:[message]});}, cancel(cause) {cancellations.push(cause);}, followup(message) { assert.ok(attached.includes(String(session.id))); inputs.push(message);if(discardInput)emit('agent/inbox/discarded',{message});else emit('agent/inbox/claimed',{message,turn:1});afterFollowup?.(); }, async whenIdle() {
         events = [{ type:'assistant/message', data:{turn:1,message:{content:[{type:'text',text:'最终文字不作为业务结果'}]}} }, {type:'turn/end',data:{turn:1,reason:{kind:'completed'}}}];emit('session/event',session,events.at(-1));
@@ -36,7 +48,7 @@ test('human background is valid durable pending input without waking a model',as
   assert.equal(f.created[0].sessionId,id);assert.equal(f.created[0].meta.cwd,'/tmp');assert.equal(f.created[0].meta.agentPreset,'ptc');assert.equal(f.inputs.length,0);assert.equal(f.disposed,0);
   const events=f.snapshots[0].snapshotEvents();assert.equal(events.length,1);assert.equal(events[0].type,'agent/inbox/spliced');
   assert.equal(events[0].data.inserted[0].source.kind,'dsh-message-console');assert.match(events[0].data.inserted[0].content[0].text,/original context/);
-  const restored=Session.create(SessionId(id),events);assert.equal(restored.snapshotEvents()[0].data.inserted[0].content[0].text,events[0].data.inserted[0].content[0].text);
+  const restored=await detachedSession(SessionId(id),events);assert.equal(restored.snapshotEvents()[0].data.inserted[0].content[0].text,events[0].data.inserted[0].content[0].text);
 });
 test('agent stages retain separate DSH session links and read durable submissions independently of final text',async()=>{
   const f=fixture(),ids=[];

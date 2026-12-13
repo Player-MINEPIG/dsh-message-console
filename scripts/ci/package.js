@@ -40,6 +40,10 @@ const sharedPaths = Object.fromEntries(sharedPlugins.map(name => [name, realpath
 add(install, archive);
 const installed = join(install, 'node_modules/dsh-message-console');
 const pluginRequire = createRequire(join(installed, 'package.json'));
+for (const name of ['@deepseek-ai/dsh-llm', '@deepseek-ai/dsh-session', '@deepseek-ai/cordis', '@deepseek-ai/schemastery']) {
+  const manifest = pluginRequire.resolve(`${name}/package.json`);
+  assert.equal(JSON.parse(readFileSync(manifest, 'utf8')).version, packageJson.devDependencies[name], name);
+}
 for (const name of sharedPlugins) {
   assert.equal(realpathSync(pluginRequire.resolve(`${name}/package.json`)), sharedPaths[name], `Plugin is not shared: ${name}`);
   assert.equal(realpathSync(hostRequire.resolve(`${name}/package.json`)), sharedPaths[name], `Existing plugin was replaced: ${name}`);
