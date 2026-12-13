@@ -21,7 +21,7 @@ DSH Web slots / uiWorkspace
 
 ## 宿主兼容边界
 
-当前目标为 DSH `0.2.3-alpha.3`，使用 Assembler 的 native 后端。HTTP 路由校验宿主传入的 owner 身份。旧 JSON 业务数据迁移到 SQLite，原生会话历史由宿主保存。
+当前目标为 DSH `0.3.0-rc.1`，兼容 `0.2.3-alpha.3`，使用 Assembler 的 native 后端。HTTP 路由校验宿主传入的 owner 身份。旧 JSON 业务数据迁移到 SQLite，原生会话历史由宿主保存。
 
 新版宿主将工作目录等动态事实放在 runtime context。Assembler 兼容层保留旧文本策略的 `cwd` 变量，并保留宿主必需上下文；插件自身仍通过公开 `agents.create`、`followup`、`runMaintenance`、`session/event`、`whenIdle`、`sessions.flush` 和 `inject` 驱动独立角色。尾部 PHI 使用真实 user/pre-step 消息。JSONL 持久化插件的新版入口是命名 `apply`，离线集成测试按模块加载，不再假定 default 导出。
 
@@ -358,6 +358,6 @@ dmc_read_item 增加 section=files，按 page/pageSize 返回 filename/status/ad
 
 ## 共享插件依赖
 
-Assembler 1.2.1 与 Jev 0.3.4 由用户在同一 profile 依次安装并启用，再安装消息插件。消息插件通过必需的宿主服务 `dshPromptAssembler` 和 `decisionModels` 使用现有实例，不创建内嵌运行时。两者以 optional peer 声明兼容范围，避免 npm 自动安装；缺少服务时由 Cordis 依赖机制等待，不把它们视为可省略的功能。固定开发依赖仅用于隔离测试。
+RC1 的 Assembler 1.2.2 与 Jev 0.3.4 由用户在同一 profile 依次安装并启用，再安装消息插件。消息插件通过必需的宿主服务 `dshPromptAssembler` 和 `decisionModels` 使用现有实例，不创建内嵌运行时。两者以 optional peer 声明兼容范围，避免 npm 自动安装；缺少服务时由 Cordis 依赖机制等待，不把它们视为可省略的功能。固定开发依赖仅用于隔离测试。
 
 包验收分别检查：单独安装消息插件不会自动安装这两个插件；先安装依赖再安装消息插件时仍解析到原来的共享包，没有私有副本。

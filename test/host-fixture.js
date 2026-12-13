@@ -21,8 +21,11 @@ export async function hostFixture(root) {
   await mount('cordis-plugin-loader', { baseUrl: ctx.baseUrl });
   ctx.loader.builtins.group = (await load('cordis-plugin-loader')).Group;
   await ctx.plugin((await load('dsh-system-prompt')).SystemPrompt, { includeHarnessIdentity: false, includeRuntimeContext: true, personaPrefix: 'Offline host' });
-  for (const name of ['session', 'agent', 'session-projection', 'llm', 'tools', 'agent-loop']) await mount(`dsh-${name}`, name === 'agent-loop' ? { agents: [] } : {});
+  const splitStore = !sessions.Session;
+  await mount(splitStore ? 'dsh-session-store' : 'dsh-session');
   await mount('dsh-session-persistence-jsonl', { root: join(directory, 'sessions') });
+  if (splitStore) await mount('dsh-session-data-persisted');
+  for (const name of ['agent', 'session-projection', 'llm', 'tools', 'agent-loop']) await mount(`dsh-${name}`, name === 'agent-loop' && !splitStore ? { agents: [] } : {});
   for (const [name, config] of [
     ['sandbox-policy', { mode: 'danger-full-access', workspaceRoot: workspace }], ['fs-sandbox', { cwd: workspace }],
     ['working-directory', {}], ['user-approval', { policy: 'never' }], ['subprocess-local', {}], ['sandbox-local', {}],
@@ -46,7 +49,9 @@ export async function hostFixture(root) {
   await ctx.agentPresets.register({ id: 'ptc', plugins: [...plugins, { id: 'presentation', name: 'cordis:fixturePtc' }] });
   await ctx.plugin(assembler, { storageDir: join(directory, 'assembler') });
   await mount('dsh-storage'); await mount('dsh-storage-json', { root: join(directory, 'storage') });
-  await mount('dsh-storage-domain', { backend: 'json' }); await mount('dsh-workspace'); await mount('dsh-session-query');
+  await mount('dsh-storage-domain', { backend: 'json' }); await mount('dsh-workspace');
+  if (splitStore) await mount('dsh-session-query-sqlite', { path: ':memory:', openAt: 'never' });
+  else await mount('dsh-session-query');
   const registeredWorkspace = await ctx.workspaceRegistry.create(workspace, 'Offline workspace');
   return { ctx, llm, sessions, directory, workspace, registeredWorkspace, load, schemas,
     async executorOwner(service, options = {}) {

@@ -17,6 +17,7 @@ test('pinned Jev fork mounts on stock DSH and calls an offline native provider w
   try {
     await ctx.plugin(llm.default);
     class Offline extends llm.LlmAdapter {
+      async listModels(provider){return [{provider,id:'test',name:'Offline model'}];}
       async resolveModel(provider,id){return {provider,id,name:id};}
       async *stream(request){
         requests.push(request);
@@ -27,7 +28,10 @@ test('pinned Jev fork mounts on stock DSH and calls an offline native provider w
     }
     ctx.llm.registerAdapter(['offline'],new Offline());
     await ctx.plugin(jev,{enabled:true,provider:'offline-profile',dataDir:directory,profiles:[{id:'offline-profile',name:'Offline decision',provider:'native',nativeProvider:'offline',model:'test'}]});
-    const catalog=await createModelCatalog(ctx).catalog();
+    const directoryApi = createModelCatalog(ctx);
+    const catalog = await directoryApi.catalog();
+    assert.deepEqual(catalog.providers, [{ id: 'offline', name: 'offline' }]);
+    assert.deepEqual(await directoryApi.models('offline'), [{ provider: 'offline', id: 'test', name: 'Offline model' }]);
     assert.deepEqual(catalog.decisionProfiles,[{id:'offline-profile',name:'Offline decision'}]);
     assert.equal(catalog.defaultDecisionProfile,'offline-profile');
     const question={state:'OFFLINE_STATE',questions:{reply:{type:'choice',instructions:'Choose a handling path.',criteria:{ignore:'Nothing to do',draft:'Prepare a draft',human:'Ask the user'}}}};
