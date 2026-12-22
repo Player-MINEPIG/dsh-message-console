@@ -13,7 +13,7 @@
 
 ## Linux 正常测试与 CI 用量
 
-Linux 是当前生产环境，也是正常测试环境。CI 安装固定的 DSH `0.3.0-rc.1`，开发分支同时兼容 `0.2.3-alpha.3`。CI 运行全部 `test/*.test.js`，包括真实 DSH、PTC、Jev、冷恢复、存储、HTTP 和界面测试；随后构建、打包、实际安装并核对包文件与入口。宿主测试跳过会使 CI 失败。
+Linux 是当前生产环境，也是正常测试环境。CI 安装固定的 DSH `0.3.0-rc.4`，开发分支同时兼容 `0.2.3-alpha.3`。CI 运行全部 `test/*.test.js`，包括真实 DSH、PTC、Jev、冷恢复、存储、HTTP 和界面测试；随后构建、打包、实际安装并核对包文件与入口。宿主测试跳过会使 CI 失败。
 
 本地运行相同入口：
 
@@ -26,7 +26,7 @@ npm run build
 npm run test:package
 ```
 
-已有隔离 RC1 宿主时，将 `DMC_DSH_ROOT` 设置为包含该宿主 `package.json` 和 `node_modules` 的绝对目录。普通 `npm test` 仍适合开发时使用；未指定宿主时会跳过宿主集成测试，不能作为完整验收记录。
+已有隔离 RC4 宿主时，将 `DMC_DSH_ROOT` 设置为包含该宿主 `package.json` 和 `node_modules` 的绝对目录。普通 `npm test` 仍适合开发时使用；未指定宿主时会跳过宿主集成测试，不能作为完整验收记录。
 
 CI 触发范围：
 
