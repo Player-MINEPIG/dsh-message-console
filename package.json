@@ -32,13 +32,13 @@
   },
   "engines": {
     "node": "^24.22.3 || >=26.13.1",
-    "dsh": "0.2.3-alpha.3 || 0.3.0-rc.1"
+    "dsh": "0.2.3-alpha.3 || >=0.3.0-rc.0 <0.3.0-rc.-"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "4.2.0-alpha.2 || 4.2.0-alpha.3 || 4.2.0",
-    "@deepseek-ai/dsh-llm": "0.2.3-alpha.3 || 0.3.0-rc.1",
-    "@deepseek-ai/dsh-session": "0.2.3-alpha.3 || 0.3.0-rc.1",
-    "@deepseek-ai/schemastery": "3.20.0-alpha.2 || 3.20.0",
+    "@deepseek-ai/cordis": "4.2.0-alpha.2 || 4.2.0-alpha.3 || 4.2.0 || 4.2.1",
+    "@deepseek-ai/dsh-llm": "0.2.3-alpha.3 || >=0.3.0-rc.0 <0.3.0-rc.-",
+    "@deepseek-ai/dsh-session": "0.2.3-alpha.3 || >=0.3.0-rc.0 <0.3.0-rc.-",
+    "@deepseek-ai/schemastery": "3.20.0-alpha.2 || 3.20.0 || 3.20.1",
     "dsh-jev-plugin": "0.3.4",
     "dsh-prompt-assembler": "~1.2.1"
   },
@@ -47,15 +47,15 @@
     "sharp": "0.35.5"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "4.2.0",
-    "@deepseek-ai/dsh-llm": "0.3.0-rc.1",
-    "@deepseek-ai/dsh-session": "0.3.0-rc.1",
-    "@deepseek-ai/dsh-session-data-persisted": "0.3.0-rc.1",
-    "@deepseek-ai/dsh-session-store": "0.3.0-rc.1",
-    "@deepseek-ai/schemastery": "3.20.0",
+    "@deepseek-ai/cordis": "4.2.1",
+    "@deepseek-ai/dsh-llm": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-session": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-session-data-persisted": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-session-store": "0.3.0-rc.4",
+    "@deepseek-ai/schemastery": "3.20.1",
     "dsh-jev-plugin": "file:.local/ci/jev",
     "dsh-magpie-connect": "https://codeload.github.com/Player-MINEPIG/dsh-magpie-connect/tar.gz/91e9804a8b8fe188bd85c1f5d709490ccbe01fd6",
-    "dsh-prompt-assembler": "https://codeload.github.com/Player-MINEPIG/dsh-prompt-assembler/tar.gz/5e072d525ef47093bb7d60395ba6ebc73ff2c328",
+    "dsh-prompt-assembler": "https://codeload.github.com/Player-MINEPIG/dsh-prompt-assembler/tar.gz/44ca900e8bf08fee0443e2831164a613f406a392",
     "esbuild": "0.28.2",
     "react": "18.3.1",
     "react-dom": "18.3.1"

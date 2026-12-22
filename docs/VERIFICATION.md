@@ -6,7 +6,7 @@
 
 维护使用 `dev` 开发集成基线和 `main` 正式基线。分支、正常 Linux 测试、AWS 部署与正式验收步骤见[开发与维护流程](DEVELOPMENT.md)。
 
-Node.js `^24.22.3 || >=26.13.1`，DSH `0.3.0-rc.1`，Cordis `4.2.0`。也支持 DSH `0.2.3-alpha.3` 搭配 Cordis `4.2.0-alpha.2` 或 `4.2.0-alpha.3`。插件不会自动升级宿主。首次使用新版存储时会迁移本插件的旧 JSON 数据，见[数据迁移说明](STORAGE.md)。
+Node.js `^24.22.3 || >=26.13.1`，DSH `0.3.0-rc.4`，Cordis `4.2.1`。也支持 DSH `0.2.3-alpha.3` 搭配 Cordis `4.2.0-alpha.2` 或 `4.2.0-alpha.3`。插件不会自动升级宿主。首次使用新版存储时会迁移本插件的旧 JSON 数据，见[数据迁移说明](STORAGE.md)。
 
 ```sh
 npm run setup:jev
@@ -25,7 +25,7 @@ npm run demo
 DMC_DSH_ROOT=/absolute/path/to/dsh-install node --test test/host.test.js
 ```
 
-RC1 测试按宿主默认配置加载 `dsh-session-store`、`dsh-session-data-persisted` 和 `dsh-session-query-sqlite`，关闭全文检索。旧宿主保留原会话服务。宿主测试使用真实 Agent Loop、标准 Assembler、工作区、JSONL 持久化和冷会话查询，检查标准工具组件、业务工具绑定、输入顺序、尾部 PHI、必需运行上下文及模型目录白名单。宿主测试还覆盖原生工具直接保存 SQLite、独立监督、人工背景重复冷恢复、只读与计划模式拒绝提交，以及存储目录的可写边界检查。模型输出来自离线合成适配器；这些检查不代替 Web 和真实账号验收。未设置该环境变量时，此测试跳过。
+RC4 测试按宿主默认配置加载 `dsh-session-store`、`dsh-session-data-persisted` 和 `dsh-session-query-sqlite`，关闭全文检索。旧宿主保留原会话服务。宿主测试使用真实 Agent Loop、标准 Assembler、工作区、JSONL 持久化和冷会话查询，检查标准工具组件、业务工具绑定、输入顺序、尾部 PHI、必需运行上下文及模型目录白名单。宿主测试还覆盖原生工具直接保存 SQLite、独立监督、人工背景重复冷恢复、只读与计划模式拒绝提交，以及存储目录的可写边界检查。模型输出来自离线合成适配器；这些检查不代替 Web 和真实账号验收。未设置该环境变量时，此测试跳过。
 
 使用同一固定 Jev 开发依赖验证指定宿主的服务挂载、profile 目录和经宿主合成模型的调用，不读取凭据或联网：
 

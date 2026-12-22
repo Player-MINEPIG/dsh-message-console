@@ -4,7 +4,7 @@
 
 ## DSH 安装
 
-开发版支持 DSH `0.3.0-rc.1` 和 `0.2.3-alpha.3`。LLM、Session 与宿主保持同一版本。RC1 使用 Assembler 1.2.2 和适配 RC1 的 Jev 0.3.4，旧宿主可继续使用 Assembler 1.2.1。使用 README 指定的共享插件源码，尤其要核对 Jev 的来源，同名同版本的其他实现可能缺少 decisionModels。
+开发版支持 DSH `0.3.0-rc.N`（含 RC4） 和 `0.2.3-alpha.3`。LLM、Session 与宿主保持同一版本。RC4 使用 Assembler 1.2.2 和适配 RC4 的 Jev 0.3.4，旧宿主可继续使用 Assembler 1.2.1。使用 README 指定的共享插件源码，尤其要核对 Jev 的来源，同名同版本的其他实现可能缺少 decisionModels。
 
 基础安装步骤统一放在 README：
 
